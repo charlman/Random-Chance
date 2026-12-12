@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A coin-flip market</title>
+  <style>
+    :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #182e31; background: #f4f6f2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1440px; margin: 64px auto; padding: 0 24px; }
+    .eyebrow { font-size: 12px; font-weight: 750; letter-spacing: .16em; color: #52716b; text-transform: uppercase; }
+    h1 { font-size: clamp(32px, 6vw, 52px); letter-spacing: -.045em; margin: 14px 0; }
+    .intro { color: #596c6c; line-height: 1.65; max-width: 660px; }
+    .rules { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 32px; }
+    .rules span { border: 1px solid #d6dfd7; border-radius: 30px; padding: 9px 14px; font-size: 13px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 22px; }
+    .stat, .chart { border: 1px solid #dce3dc; background: white; border-radius: 16px; padding: 24px; }
+    .stat:first-child { background: #e5f0e7; border-color: #c8dfce; }
+    .label { font-size: 13px; color: #596c6c; }
+    .value { font-size: 36px; font-weight: 700; letter-spacing: -.04em; margin: 10px 0 4px; }
+    .detail { font-size: 12px; color: #596c6c; }
+    .chart-head { display: flex; justify-content: space-between; gap: 16px; align-items: center; }
+    h2 { font-size: 18px; margin: 0 0 6px; }
+    button { border: 0; border-radius: 9px; background: #244f43; color: white; padding: 13px 19px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    button:hover { background: #173c31; }
+    button:focus-visible { outline: 3px solid #df9a3b; outline-offset: 4px; }
+    svg { display: block; width: 100%; height: auto; margin-top: 26px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 20px; font-size: 12px; color: #596c6c; margin-top: 12px; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
+    footer { color: #637571; font-size: 12px; line-height: 1.7; margin-top: 22px; }
+    @media (max-width: 540px) { main { margin: 32px auto; padding: 0 16px; } .stats { gap: 8px; } .stat { padding: 16px 10px; } .value { font-size: 27px; } .chart { padding: 18px 12px; } .chart-head { align-items: flex-start; } button { padding: 12px; } }
+    .controls { display:grid; grid-template-columns:repeat(3,1fr); gap:24px; padding:24px; background:white; border:1px solid #dce3dc; border-radius:16px; margin:24px 0; }
+    .control-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
+    .controls label { font-size:14px; font-weight:600; }
+    .number-field { display:flex; align-items:center; gap:5px; }
+    input[type=number] { width:92px; padding:9px 8px; border:1px solid #c6d5cc; border-radius:8px; background:#f8faf7; color:#182e31; font-family:inherit; font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; }
+    .reading { border-top:1px solid #ccd9cf; margin-top:36px; padding:30px 0 12px; }
+    .reading h2 { font-size:28px; letter-spacing:-.025em; margin:10px 0 14px; }
+    .reading > p { max-width:760px; }
+    .reading p { color:#526660; font-size:15px; line-height:1.75; }
+    .lessons { display:grid; grid-template-columns:repeat(3,1fr); gap:28px; margin-top:24px; }
+    .lessons h3 { font-size:17px; margin:0 0 8px; }
+    .lessons p { margin:0; }
+    .reading .takeaway { padding:18px 22px; border-left:3px solid #24664f; background:#e5f0e7; border-radius:0 8px 8px 0; max-width:none; margin-top:26px; }
+    @media(max-width:900px) { .lessons { grid-template-columns:1fr; gap:20px; } }
+    output { font-weight:700; font-variant-numeric:tabular-nums; }
+    input[type=range] { width:100%; accent-color:#24664f; cursor:pointer; }
+    .limits { display:flex; justify-content:space-between; color:#637571; font-size:11px; margin-top:6px; }
+    .toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:24px 0; }
+    .charts { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+    .charts .chart { min-width:0; }
+    canvas { display:block; width:100%; height:320px; margin-top:26px; }
+    svg { height:320px; }
+    input:focus-visible { outline:3px solid #df9a3b; outline-offset:4px; }
+    @media(max-width:900px) { .charts { grid-template-columns:1fr; } }
+    @media(max-width:600px) { .controls { grid-template-columns:1fr; gap:24px; } }
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Probability playground</div>
+  <h1>Every toss. Pure chance.</h1>
+  <p class="intro">Everyone starts with the same balance. Every toss is a fresh coin flip. See how far luck alone spreads traders apart.</p>
+  <div class="rules"><span>$1,000 starting balance · fixed</span><span>50% gain · 50% loss</span><span>Same dollars per toss for everyone</span></div>
+  <section class="controls" aria-label="Simulation settings">
+    <div><div class="control-heading"><label for="traders-number">Traders</label><input id="traders-number" type="number" min="0" max="5000" step="1" value="100"></div><input id="traders" aria-label="Traders slider" type="range" min="0" max="5000" step="1" value="100"><div class="limits"><span>0</span><span>5,000</span></div></div>
+    <div><div class="control-heading"><label for="tosses-number">Tosses per trader</label><input id="tosses-number" type="number" min="10" max="200" step="1" value="50"></div><input id="tosses" aria-label="Tosses per trader slider" type="range" min="10" max="200" step="1" value="50"><div class="limits"><span>10</span><span>200</span></div></div>
+    <div><div class="control-heading"><label for="bet-number">Dollars per toss</label><div class="number-field"><span aria-hidden="true">$</span><input id="bet-number" type="number" min="0" max="100" step="1" value="10"></div></div><input id="bet" aria-label="Dollars per toss slider" type="range" min="0" max="100" step="1" value="10"><div class="limits"><span>$0</span><span>$100</span></div></div>
+  </section>
+  <div class="toolbar"><div class="label" id="run-label" aria-live="polite"></div><button id="run" type="button">Run again ↗</button></div>
+  <section class="stats" aria-live="polite" aria-atomic="true">
+    <div class="stat"><div class="label">Finished ahead</div><div class="value" id="ahead">—</div><div class="detail">Balance above $1,000</div></div>
+    <div class="stat"><div class="label">Broke even</div><div class="value" id="even">—</div><div class="detail">Balance exactly $1,000</div></div>
+    <div class="stat"><div class="label">Finished behind</div><div class="value" id="behind">—</div><div class="detail">Balance below $1,000</div></div>
+  </section>
+  <div class="charts">
+    <section class="chart">
+      <h2>Where everyone landed</h2><div class="label">Ending balance distribution</div>
+      <svg id="histogram" viewBox="0 0 600 350" role="img" aria-labelledby="chart-title chart-description"></svg>
+      <div class="legend"><span><i class="dot" style="background:#748f8b"></i>Behind</span><span><i class="dot" style="background:#b88735"></i>Break-even</span><span><i class="dot" style="background:#24664f"></i>Ahead</span></div>
+    </section>
+    <section class="chart">
+      <h2>How they got there</h2><div class="label">Every tossr’s balance, from first toss to last</div>
+      <canvas id="paths" role="img" aria-label="Trader balance paths"></canvas>
+      <div class="legend">One line per tossr · Color indicates ending result</div>
+    </section>
+  </div>
+  <footer>Move a slider or type a whole number to run a fresh simulation. Values stay within the displayed limits. Every tossr starts at $1,000 and gains or loses the same selected dollar amount on each independent coin flip.<br>Balances can go below zero; traders keep tossing. Both charts show the same run. Histogram bars count exact ending balances; paths may overlap.</footer>
+  <article class="reading" aria-labelledby="lessons-title">
+    <div class="eyebrow">Reading the experiment</div>
+    <h2 id="lessons-title">What can luck alone explain?</h2>
+    <p>Every trader has the same starting balance and the same fair coin. No one has an advantage, yet their results can look very different. The expected ending balance stays at $1,000 for every setting; an individual run can finish above or below that average.</p>
+    <div class="lessons">
+      <section><h3>More tosses, wider outcomes</h3><p>More tosses give balances more room to wander. The typical dollar spread grows with the square root of the toss count: going from 50 to 200 tosses doubles the standard deviation, rather than quadrupling it. The fraction of winning tosses tends to move closer to 50%, even while the dollar gaps grow. With a positive bet, an odd number of tosses cannot end exactly at $1,000.</p></section>
+      <section><h3>Bigger bets, bigger swings</h3><p>The dollars per toss scale the gains and losses directly. Doubling the bet doubles every deviation from $1,000 for the same sequence of tosses. It changes the size of the risk, not the coin’s odds or the expected profit. At $0 per toss, every path stays flat and everyone breaks even.</p></section>
+      <section><h3>More traders, a clearer pattern</h3><p>Adding traders gives us more independent observations. The histogram usually looks closer to the underlying bell-shaped pattern, and the average balance tends to settle nearer $1,000. It does not make any one trader safer or more likely to win. A larger crowd also gives us more chances to see unusually lucky or unlucky outcomes.</p></section>
+    </div>
+    <p class="takeaway"><strong>A useful benchmark:</strong> the standard deviation of an ending balance is <strong>dollars per toss × √(number of tosses)</strong>. At $10 for 50 tosses, that is about $71. A standout winner can emerge from pure chance. Change one setting at a time and rerun several times; the charts rescale automatically, so compare the axis values as well as the shapes.</p>
+  </article>
+</main>
+<script>
+  const money = n => (n < 0 ? '−$' : '$') + Math.abs(n).toLocaleString('en-US');
+  const color = balance => balance < 1000 ? '#748f8b' : balance === 1000 ? '#b88735' : '#24664f';
+  function simulate(traders, tosses, bet, random = Math.random) {
+    const paths = [], counts = new Map();
+    let ahead = 0, even = 0, min = 1000, max = 1000;
+    for (let i = 0; i < traders; i++) {
+      const path = new Float64Array(tosses + 1);
+      path[0] = 1000;
+      for (let t = 1; t <= tosses; t++) {
+        path[t] = path[t-1] + (random() < 0.5 ? bet : -bet);
+        min = Math.min(min, path[t]); max = Math.max(max, path[t]);
+      }
+      const end = path[tosses];
+      if (end > 1000) ahead++;
+      if (end === 1000) even++;
+      counts.set(end, (counts.get(end) || 0) + 1);
+      paths.push(path);
+    }
+    const bins = [];
+    if (counts.size) {
+      const low = Math.min(...counts.keys()), high = Math.max(...counts.keys());
+      for (let balance = low; balance <= high; balance += Math.max(1, 2 * bet)) bins.push({balance, count:counts.get(balance) || 0});
+    }
+    return {paths, bins, ahead, even, behind:traders-ahead-even, min, max, traders, tosses, bet};
+  }
+  function drawHistogram(data) {
+    const {bins, traders, ahead, even, behind} = data;
+    let svg = `<title id="chart-title">Ending balance histogram</title><desc id="chart-description">${traders} traders: ${ahead} ahead, ${even} even, ${behind} behind.</desc>`;
+    if (!traders) {
+      document.getElementById('histogram').innerHTML = svg + '<text x="300" y="175" text-anchor="middle" fill="#596c6c" font-size="16">Add traders to see their ending balances.</text>';
+      return;
+    }
+    const left = 50, top = 30, width = 530, height = 250;
+    const step = Math.max(1, Math.ceil(Math.max(...bins.map(b => b.count)) / 5));
+    const yMax = Math.ceil(Math.max(...bins.map(b => b.count)) / step) * step;
+    const slot = width / bins.length;
+    svg += '<text x="50" y="15" font-size="12" fill="#596c6c">Traders</text>';
+    for (let count = 0; count <= yMax; count += step) {
+      const y = top + height - count / yMax * height;
+      svg += `<line x1="50" y1="${y}" x2="580" y2="${y}" stroke="#e7ece7"/><text x="42" y="${y+4}" text-anchor="end" font-size="12" fill="#596c6c">${count}</text>`;
+    }
+    const labelEvery = Math.max(1, Math.ceil(bins.length / 6));
+    bins.forEach(({balance, count}, i) => {
+      const x = left + i * slot, h = count / yMax * height;
+      const barWidth = Math.min(80, Math.max(1, slot * 0.85));
+      svg += `<rect x="${x+(slot-barWidth)/2}" y="${top+height-h}" width="${barWidth}" height="${h}" rx="2" fill="${color(balance)}"><title>${money(balance)}: ${count} traders</title></rect>`;
+      if (count && bins.length <= 30) svg += `<text x="${x+slot/2}" y="${top+height-h-6}" text-anchor="middle" font-size="11" fill="#344e47">${count}</text>`;
+      if (i % labelEvery === 0) svg += `<text x="${x+slot/2}" y="305" text-anchor="middle" font-size="12" fill="#596c6c">${money(balance)}</text>`;
+    });
+    svg += '<text x="315" y="340" text-anchor="middle" font-size="12" fill="#596c6c">Ending balance ($)</text>';
+    document.getElementById('histogram').innerHTML = svg;
+  }
+  function drawPaths(data) {
+    const canvas = document.getElementById('paths'), ctx = canvas.getContext('2d');
+    const w = canvas.clientWidth, h = 320, scale = window.devicePixelRatio || 1;
+    canvas.width = Math.round(w * scale); canvas.height = h * scale;
+    ctx.scale(scale, scale);
+    ctx.font = '12px system-ui'; ctx.fillStyle = '#596c6c';
+    canvas.setAttribute('aria-label', `${data.traders} trader paths over ${data.tosses} tosses. Starting balance $1,000; ${data.ahead} finished ahead, ${data.even} even, ${data.behind} behind.`);
+    if (!data.traders) {
+      ctx.textAlign = 'center'; ctx.fillText('Add traders to see their paths.', w / 2, h / 2); return;
+    }
+    const left = 70, top = 24, width = w-left-16, height = 246;
+    const padding = Math.max(10, (data.max-data.min)*0.08);
+    const low = data.min-padding, high = data.max+padding;
+    const y = balance => top+height-(balance-low)/(high-low)*height;
+    ctx.fillText('Balance ($)', left, 12);
+    for (let i = 0; i <= 4; i++) {
+      const balance = low + (high-low)*i/4, yy = y(balance);
+      ctx.strokeStyle = '#e7ece7'; ctx.beginPath(); ctx.moveTo(left, yy); ctx.lineTo(left+width, yy); ctx.stroke();
+      ctx.textAlign = 'right'; ctx.fillText(money(Math.round(balance)), left-8, yy+4);
+    }
+    ctx.save(); ctx.beginPath(); ctx.rect(left, top, width, height); ctx.clip();
+    ctx.globalAlpha = Math.max(0.12, Math.min(0.85, 8/Math.sqrt(data.traders)));
+    ctx.lineWidth = 1.25;
+    for (const path of data.paths) {
+      ctx.strokeStyle = color(path[data.tosses]); ctx.beginPath();
+      for (let t = 0; t <= data.tosses; t++) {
+        const xx = left+t/data.tosses*width;
+        if (t === 0) ctx.moveTo(xx, y(path[t])); else ctx.lineTo(xx, y(path[t]));
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#758780'; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(left,y(1000)); ctx.lineTo(left+width,y(1000)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.textAlign = 'center';
+    for (let i = 0; i <= 4; i++) ctx.fillText(String(Math.round(data.tosses*i/4)), left+width*i/4, 292);
+    ctx.fillText('Toss number · dashed line = starting balance', left+width/2, 316);
+  }
+  let runNumber = 0, current, pending;
+  function run() {
+    const traders = Number(document.getElementById('traders').value);
+    const tosses = Number(document.getElementById('tosses').value);
+    const bet = Number(document.getElementById('bet').value);
+    current = simulate(traders, tosses, bet);
+    document.getElementById('ahead').textContent = current.ahead + ' / ' + traders.toLocaleString('en-US');
+    document.getElementById('even').textContent = current.even.toLocaleString('en-US');
+    document.getElementById('behind').textContent = current.behind.toLocaleString('en-US');
+    document.getElementById('run-label').textContent = `Run ${++runNumber} · ${traders.toLocaleString('en-US')} traders · ${tosses} tosses · ±${money(bet)} per toss`;
+    drawHistogram(current); drawPaths(current);
+    return current;
+  }
+  function scheduleRun() { clearTimeout(pending); pending = setTimeout(run, 180); }
+  function commitNumber(id) {
+    const slider = document.getElementById(id), field = document.getElementById(id+'-number');
+    const value = field.value.trim() === '' ? Number(slider.value) : Number(field.value);
+    const normalized = Number.isFinite(value) ? Math.max(Number(slider.min), Math.min(Number(slider.max), Math.round(value))) : Number(slider.value);
+    field.value = slider.value = String(normalized);
+  }
+  for (const id of ['traders', 'tosses', 'bet']) {
+    const slider = document.getElementById(id), field = document.getElementById(id+'-number');
+    slider.addEventListener('input', () => {
+      field.value = slider.value; scheduleRun();
+    });
+    field.addEventListener('input', () => {
+      if (field.value.trim() !== '' && field.validity.valid) {
+        slider.value = field.value; scheduleRun();
+      }
+    });
+    field.addEventListener('change', () => { commitNumber(id); scheduleRun(); });
+    field.addEventListener('keydown', event => { if (event.key === 'Enter') { commitNumber(id); clearTimeout(pending); run(); } });
+  }
+  document.getElementById('run').addEventListener('click', () => {
+    for (const id of ['traders', 'tosses', 'bet']) commitNumber(id);
+    clearTimeout(pending); run();
+  });
+  window.addEventListener('resize', () => { if (current) drawPaths(current); });
+  run();
+</script>
+</body>
+</html>
